@@ -11,11 +11,6 @@
 	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
 		<PackageReference Include="PolySharp" />
 	</ItemGroup>
-
-	<ItemGroup>
-		<PackageReference Include="System.Text.Json" />
-	</ItemGroup>
-
 	<ItemGroup>
     <Content Include="GeneratedTestThemes/**/*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
