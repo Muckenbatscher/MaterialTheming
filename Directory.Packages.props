@@ -1,11 +1,14 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <!--Backward compatibility with older versions of .NET and .NET Framework-->
   <ItemGroup>
     <PackageVersion Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
-    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" Condition="'$(TargetFramework)' != 'net8.0'" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
   </ItemGroup>
   <!--MudBlazorShowcase-->
