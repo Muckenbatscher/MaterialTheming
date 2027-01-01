@@ -8,43 +8,56 @@ internal class TestThemeProvider
 {
     private const string GeneratedThemesDirectory = "GeneratedTestThemes";
 
-    private readonly IReadOnlyDictionary<string, TestThemeSerialization> _testThemes;
+    private readonly IReadOnlyDictionary<TestThemeInputKey, TestThemeSerialization> _testThemes;
 
     public TestThemeProvider()
     {
-        _testThemes = LoadTestThemes();
-    }
-    
-    public static IEnumerable<string> GetTestThemeNames()
-    {
-        var themeNames = LoadTestThemes().Keys;
-        return themeNames
-            .OrderBy(themeName => themeName, StringComparer.Ordinal);
+        _testThemes = LoadTestThemes()
+            .ToDictionary(testTheme => TestThemeInputKey.FromInputs(testTheme.Inputs));
     }
 
-    public TestTheme GetTestTheme(string themeName)
+    public static IEnumerable<TestThemeIdentifier> GetTestThemeIdentifiers()
     {
-        if (!_testThemes.TryGetValue(themeName, out var testTheme))
-            throw new KeyNotFoundException($"No generated test theme named '{themeName}' was found.");
+        return LoadTestThemes()
+            .Select(testTheme =>
+            {
+                return new TestThemeIdentifier()
+                {
+                    Name = testTheme.Name,
+                    InputKey = TestThemeInputKey.FromInputs(testTheme.Inputs)
+                };
+            })
+            .OrderBy(inputs => inputs.InputKey.Variant, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.SpecVersion)
+            .ThenBy(inputs => inputs.InputKey.Platform, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.IsDark)
+            .ThenBy(inputs => inputs.InputKey.ContrastLevel)
+            .ThenBy(inputs => inputs.InputKey.Color, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.SecondColor, StringComparer.Ordinal);
+    }
+
+    public TestTheme GetTestTheme(TestThemeInputKey inputs)
+    {
+        if (!_testThemes.TryGetValue(inputs, out var testTheme))
+            throw new KeyNotFoundException($"No generated test theme matching inputs '{inputs}' was found.");
 
         return CreateThemeColors(testTheme);
     }
 
-    private static Dictionary<string, TestThemeSerialization> LoadTestThemes()
+    private static List<TestThemeSerialization> LoadTestThemes()
     {
         var generatedThemesPath = Path.Combine(AppContext.BaseDirectory, GeneratedThemesDirectory);
-        var testThemesByName = new Dictionary<string, TestThemeSerialization>(StringComparer.Ordinal);
+        var testThemes = new List<TestThemeSerialization>();
         foreach (var filePath in Directory.EnumerateFiles(generatedThemesPath, "*.json", SearchOption.AllDirectories))
         {
             var jsonContent = File.ReadAllText(filePath);
-            var testThemes = JsonSerializer.Deserialize<TestThemeSerialization[]>(jsonContent)
+            var fileThemes = JsonSerializer.Deserialize<TestThemeSerialization[]>(jsonContent)
                 ?? throw new InvalidDataException($"No test themes were found in '{filePath}'.");
 
-            foreach (var testTheme in testThemes)
-                testThemesByName.Add(testTheme.Name, testTheme);
+            testThemes.AddRange(fileThemes);
         }
 
-        return testThemesByName;
+        return testThemes;
     }
 
     private static TestTheme CreateThemeColors(TestThemeSerialization testTheme)
@@ -56,4 +69,5 @@ internal class TestThemeProvider
             GeneratedThemeColors: builtFromInputs,
             ExpectedThemeColors: controlOutputs);
     }
+
 }

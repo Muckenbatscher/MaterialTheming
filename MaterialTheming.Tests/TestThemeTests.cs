@@ -13,17 +13,17 @@ public class TestThemeTests
         => _testThemeProvider = new TestThemeProvider();
 
     [TestMethod]
-    [DynamicData(nameof(GetTestThemes))]
-    public void ValidateTheme(string themeName)
+    [DynamicData(nameof(GetTestThemeIdentifierParameters))]
+    public void ValidateTheme(TestThemeIdentifier identifier)
     {
-        var theme = _testThemeProvider.GetTestTheme(themeName);
+        var theme = _testThemeProvider.GetTestTheme(identifier.InputKey);
         var result = ThemeValidator.ValidateThemeColors(theme);
         Assert.IsTrue(result.IsValid, result.GetFailedValidationMessage());
     }
 
-    public static IEnumerable<object[]> GetTestThemes()
+    public static IEnumerable<object[]> GetTestThemeIdentifierParameters()
     {
-        return TestThemeProvider.GetTestThemeNames()
-            .Select(themeName => new object[] { themeName });
+        return TestThemeProvider.GetTestThemeIdentifiers()
+            .Select(inputs => new object[] { inputs });
     }
 }
