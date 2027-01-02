@@ -1,102 +1,73 @@
 ﻿using MaterialTheming.Tests.TestThemeDiscovery.Json;
 using MaterialTheming.Tests.ThemeCreation;
-using System.ComponentModel;
 using System.Text.Json;
 
 namespace MaterialTheming.Tests.TestThemeDiscovery;
 
 internal class TestThemeProvider
 {
-    private readonly TestThemePermutation _testThemePermutation;
+    private const string GeneratedThemesDirectory = "GeneratedTestThemes";
 
-    private TestThemeProvider(TestThemePermutation testThemePermutation)
+    private readonly IReadOnlyDictionary<TestThemeInputKey, TestThemeSerialization> _testThemes;
+
+    public TestThemeProvider()
     {
-        _testThemePermutation = testThemePermutation;
+        _testThemes = LoadTestThemes()
+            .ToDictionary(testTheme => TestThemeInputKey.FromInputs(testTheme.Inputs));
     }
 
-    public static TestThemeProvider CreateForPermutation(TestThemePermutation testThemePermutation)
-        => new(testThemePermutation);
-
-    public IEnumerable<TestTheme> GetTestThemes()
+    public static IEnumerable<TestThemeIdentifier> GetTestThemeIdentifiers()
     {
-        var filePath = BuildTestThemeFilePath();
-        var jsonContent = File.ReadAllText(filePath);
-        var testThemes = JsonSerializer.Deserialize<TestThemeSerialization[]>(jsonContent);
-        return testThemes!.Select(CreateThemeColors);
+        return LoadTestThemes()
+            .Select(testTheme =>
+            {
+                return new TestThemeIdentifier()
+                {
+                    Name = testTheme.Name,
+                    InputKey = TestThemeInputKey.FromInputs(testTheme.Inputs)
+                };
+            })
+            .OrderBy(inputs => inputs.InputKey.Variant, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.SpecVersion)
+            .ThenBy(inputs => inputs.InputKey.Platform, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.IsDark)
+            .ThenBy(inputs => inputs.InputKey.ContrastLevel)
+            .ThenBy(inputs => inputs.InputKey.Color, StringComparer.Ordinal)
+            .ThenBy(inputs => inputs.InputKey.SecondColor, StringComparer.Ordinal);
     }
+
+    public TestTheme GetTestTheme(TestThemeInputKey inputs)
+    {
+        if (!_testThemes.TryGetValue(inputs, out var testTheme))
+            throw new KeyNotFoundException($"No generated test theme matching inputs '{inputs}' was found.");
+
+        return CreateThemeColors(testTheme);
+    }
+
+    private static List<TestThemeSerialization> LoadTestThemes()
+    {
+        var generatedThemesPath = Path.Combine(AppContext.BaseDirectory, GeneratedThemesDirectory);
+        var testThemes = new List<TestThemeSerialization>();
+        foreach (var filePath in Directory.EnumerateFiles(generatedThemesPath, "*.json", SearchOption.AllDirectories))
+        {
+            var jsonContent = File.ReadAllText(filePath);
+            var fileThemes = JsonSerializer.Deserialize<TestThemeSerialization[]>(jsonContent)
+                ?? throw new InvalidDataException($"No test themes were found in '{filePath}'.");
+
+            testThemes.AddRange(fileThemes);
+        }
+
+        return testThemes;
+    }
+
     private static TestTheme CreateThemeColors(TestThemeSerialization testTheme)
     {
+        var builtFromInputs = testTheme.Inputs.CreateThemeColors();
+        var controlOutputs = testTheme.Outputs.CreateThemeColors();
         return new TestTheme(
-            testTheme.Name,
-            testTheme.Inputs.CreateThemeColors(),
-            testTheme.Outputs.CreateThemeColors());
+            Name: testTheme.Name,
+            GeneratedThemeColors: builtFromInputs,
+            ExpectedThemeColors: controlOutputs);
     }
 
-    private string BuildTestThemeFilePath()
-    {
-        return Path.Combine(
-            AppContext.BaseDirectory,
-            "GeneratedTestThemes",
-            GetVariantDirectoryName(_testThemePermutation.Variant),
-            GetSpecVersionDirectoryName(_testThemePermutation.SpecVersion),
-            GetPlatformDirectoryName(_testThemePermutation.Platform),
-            GetModeDirectoryName(_testThemePermutation.Mode),
-            GetContrastLevelFileName(_testThemePermutation.ContrastLevel));
-    }
-    private static string GetVariantDirectoryName(Variant variant)
-    {
-        return variant switch
-        {
-            Variant.CMF => "CMF",
-            Variant.Content => "Content",
-            Variant.Expressive => "Expressive",
-            Variant.Fidelity => "Fidelity",
-            Variant.FruitSalad => "FruitSalad",
-            Variant.Monochrome => "Monochrome",
-            Variant.Neutral => "Neutral",
-            Variant.Rainbow => "Rainbow",
-            Variant.TonalSpot => "TonalSpot",
-            Variant.Vibrant => "Vibrant",
-            _ => throw new InvalidEnumArgumentException(nameof(variant), (int)variant, typeof(Variant))
-        };
-    }
-    private static string GetSpecVersionDirectoryName(SpecVersion specVersion)
-    {
-        return specVersion switch
-        {
-            SpecVersion.Spec2021 => "spec2021",
-            SpecVersion.Spec2025 => "spec2025",
-            SpecVersion.Spec2026 => "spec2026",
-            _ => throw new InvalidEnumArgumentException(nameof(specVersion), (int)specVersion, typeof(SpecVersion))
-        };
-    }
-    private static string GetPlatformDirectoryName(Platform platform)
-    {
-        return platform switch
-        {
-            Platform.Phone => "phone",
-            Platform.Watch => "watch",
-            _ => throw new InvalidEnumArgumentException(nameof(platform), (int)platform, typeof(Platform))
-        };
-    }
-    private static string GetModeDirectoryName(ThemeMode mode)
-    {
-        return mode switch
-        {
-            ThemeMode.Dark => "dark",
-            ThemeMode.Light => "light",
-            _ => throw new InvalidEnumArgumentException(nameof(mode), (int)mode, typeof(ThemeMode))
-        };
-    }
-    private static string GetContrastLevelFileName(ContrastLevel contrastLevel)
-    {
-        var fileName = contrastLevel switch
-        {
-            ContrastLevel.High => "high",
-            ContrastLevel.Medium => "medium",
-            ContrastLevel.Normal => "normal",
-            _ => throw new InvalidEnumArgumentException(nameof(contrastLevel), (int)contrastLevel, typeof(ContrastLevel))
-        };
-        return $"{fileName}.json";
-    }
 }
